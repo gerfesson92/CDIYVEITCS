@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Meu Blog</title>
+  <meta name="description" content="Blog simples: só o dono posta (via Netlify CMS)">
+  <link rel="preconnect" href="https://unpkg.com">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #121829;
+      --muted: #8892a6;
+      --text: #e6eaf2;
+      --accent: #7aa2f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, sans-serif;
+      background: linear-gradient(180deg, #0b0f19 0%, #0d1224 100%);
+      color: var(--text);
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      backdrop-filter: saturate(1.2) blur(10px);
+      background: rgba(11,15,25,0.6);
+      border-bottom: 1px solid rgba(122,162,247,0.15);
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 1.25rem; }
+    .brand { display:flex; align-items:center; gap: .75rem; }
+    .brand .logo { width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(135deg, #7aa2f7, #a3be8c); box-shadow: 0 8px 20px rgba(122,162,247,.35); }
+    .brand h1 { margin: 0; font-size: 1.35rem; letter-spacing: .3px; }
+    .muted { color: var(--muted); }
+    main { padding: 1rem 0 3rem; }
+    .search { display:flex; gap:.5rem; margin: 1rem 0 1.25rem; }
+    .search input {
+      flex:1; padding: .9rem 1rem; border-radius: 14px; border: 1px solid rgba(122,162,247,.2);
+      background: var(--card); color: var(--text); outline: none;
+    }
+    .post {
+      border: 1px solid rgba(122,162,247,.15);
+      background: radial-gradient(1200px 500px at 10% -20%, rgba(122,162,247,.08), rgba(0,0,0,0)) , var(--card);
+      border-radius: 18px; padding: 1.1rem 1.1rem; margin: .9rem 0;
+      box-shadow: 0 8px 30px rgba(0,0,0,.25);
+      transition: transform .2s ease;
+    }
+    .post:hover { transform: translateY(-1px); }
+    .post h2 { margin: .1rem 0 .25rem; font-size: 1.25rem; }
+    .post .meta { font-size: .9rem; color: var(--muted); margin-bottom: .8rem; }
+    .post .content { line-height: 1.65; }
+    .post .content h1,.post .content h2,.post .content h3 { margin-top:1.2rem }
+    .badges { display:flex; gap:.5rem; flex-wrap: wrap; margin-top: .25rem;}
+    .badge { font-size: .72rem; padding: .2rem .5rem; border-radius: 999px; border:1px solid rgba(122,162,247,.25); color: var(--muted); }
+    footer { border-top: 1px solid rgba(122,162,247,.15); color: var(--muted); }
+    a { color: var(--accent); text-decoration: none; }
+    .admin-link { float:right; font-size: .95rem; }
+    .empty { color: var(--muted); text-align:center; padding: 2rem 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <h1>Meu Blog</h1>
+        <a class="admin-link" href="/admin/">Entrar como dono</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="muted">Somente o dono publica via <strong>Netlify CMS</strong>. Os posts ficam dentro de um arquivo JSON versionado.</p>
+
+    <div class="search">
+      <input id="q" type="search" placeholder="Buscar por título…">
+    </div>
+
+    <div id="posts"></div>
+    <div id="empty" class="empty" style="display:none;">Nenhum post por aqui 😴</div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <p>Feito para Netlify — atualiza <code>data/posts.json</code> automaticamente.</p>
+    </div>
+  </footer>
+
+  <!-- marked: render Markdown -->
+  <script src="https://unpkg.com/marked@12/marked.min.js"></script>
+  <script>
+    const postsEl = document.getElementById('posts');
+    const emptyEl = document.getElementById('empty');
+    const q = document.getElementById('q');
+
+    async function loadPosts() {
+      try {
+        const res = await fetch('/data/posts.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('Falha ao ler data/posts.json');
+        const json = await res.json();
+        const items = (json && Array.isArray(json.items)) ? json.items : [];
+
+        const sorted = items
+          .slice()
+          .sort((a, b) => new Date(b.date) - new Date(a.date));
+
+        render(sorted);
+
+        q.addEventListener('input', () => {
+          const term = q.value.toLowerCase();
+          const filtered = sorted.filter(p => (p.title || '').toLowerCase().includes(term));
+          render(filtered);
+        });
+      } catch (err) {
+        console.error(err);
+        postsEl.innerHTML = '<p class="muted">Não foi possível carregar os posts.</p>';
+      }
+    }
+
+    function render(list) {
+      if (!list.length) {
+        postsEl.innerHTML = '';
+        emptyEl.style.display = 'block';
+        return;
+      }
+      emptyEl.style.display = 'none';
+      postsEl.innerHTML = list.map(p => {
+        const date = p.date ? new Date(p.date) : null;
+        const dateStr = date ? date.toLocaleDateString('pt-BR', { year:'numeric', month:'long', day:'numeric' }) : '';
+        const html = p.body ? marked.parse(p.body) : '';
+        const tags = (p.tags || []).map(t => `<span class="badge">#${t}</span>`).join('');
+
+        return `<article class="post">
+          <h2>${escapeHtml(p.title || 'Sem título')}</h2>
+          <div class="meta">${dateStr}</div>
+          <div class="content">${html}</div>
+          <div class="badges">${tags}</div>
+        </article>`;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, s => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'
+      }[s]));
+    }
+
+    loadPosts();
+  </script>
+</body>
+</html>
